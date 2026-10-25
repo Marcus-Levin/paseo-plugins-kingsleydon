@@ -13,6 +13,9 @@ Recaps are written by a command line tool on the host running the Paseo daemon. 
   plain-text replies with the recommendation first. Read the full message, then Send or Edit reply.
   Consequential replies and edits require confirmation. Outdated suggestions cannot send; a
   disconnected send is never automatically retried. Native tool approvals remain separate.
+  Without a decision to answer, unfinished work can offer “Proceed with your recommendations”
+  for concrete pending recommendations or “What's next?” when no clear next step is identified.
+  These are contextual suggestions, not buttons added to every message.
 - **Recap pill.** A pill above the composer on every agent shows how old the latest recap is. Tap it to read the recap, generate one now, regenerate it, or see the previous four. The `/paseo-recap` command does the same. Claude agents keep their own `/recap` from Claude Code.
 - **Automatic timing.** The first recap comes after your third message, then one after each completed turn once the agent has been quiet for 10 seconds. Replying sooner skips that turn.
 

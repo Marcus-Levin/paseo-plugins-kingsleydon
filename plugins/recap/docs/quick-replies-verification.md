@@ -43,6 +43,19 @@ targets and the existing confirmation flow. Typechecking and all 135 default tes
 Added component coverage checks single-copy button text, icon-only editing, and collapsed sent/stale
 states. Native appearance of the new compact layout still needs user confirmation.
 
+## Contextual follow-up update
+
+Added “Proceed with your recommendations” for pending, concrete, in-scope recommendations
+without an explicit question, and “What's next?” for paused unfinished work with no clear next
+step. The prompt excludes filler follow-ups for informational/completed work, missing-access
+blockers, and generic authorization of consequential recommendations.
+
+Typechecking and all 136 default tests pass. Seven opt-in real Claude Haiku scenarios pass:
+explicit choice, informational response, concrete recommendation, unclear next step, completed
+work, prohibited consequential recommendation, and missing-access blocker. The two positive
+follow-up cases produced the exact requested wording as the first reply, unflagged for confirmation.
+No messages were sent to real Paseo agents by these generation tests.
+
 ## Original limits and follow-up
 
 - Live Paseo desktop/mobile rendering and delivery to a test agent have **not** been verified.

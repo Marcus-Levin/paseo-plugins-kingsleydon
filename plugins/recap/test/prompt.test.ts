@@ -9,6 +9,15 @@ describe("renderPrompt", () => {
     expect(prompt.endsWith("Conversation:\nUser: hi")).toBe(true);
   });
 
+  it("offers scoped follow-ups without inventing approval or completed work", () => {
+    const prompt = renderPrompt("User: Continue", { goal: null, activeTask: null });
+    expect(prompt).toContain('"Proceed with your recommendations"');
+    expect(prompt).toContain('"What\'s next?"');
+    expect(prompt).toContain("Do not offer this generic authorization");
+    expect(prompt).toContain("No follow-ups for completed work");
+    expect(prompt).toContain("missing user input/access");
+  });
+
   it("budgets history so the whole prompt fits", () => {
     const context = { goal: "g", activeTask: null };
     const history = "x".repeat(historyBudget(context));

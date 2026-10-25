@@ -16,8 +16,8 @@ OpenCode, OMP, Pi, and custom agents.
 - **Recap pill on every agent.** Shows the latest recap's age; tap it to read, regenerate, or see
   earlier recaps, or to generate one for an agent that has none yet. `/paseo-recap` does the same
   (Claude agents keep Claude Code's own `/recap`).
-- **Suggested answers (fork).** Up to three replies beneath a recap when the agent is waiting
-  for your answer, recommended choice first. Send ordinary replies with one click, or edit before
+- **Suggested answers (fork).** Up to three answers or contextual follow-ups beneath a recap,
+  recommended choice first. Send ordinary replies with one click, or edit before
   sending. Consequential replies open a confirmation step.
 - **Picks a model like Paseo does.** Recaps use the same order as Paseo's metadata generation: your
   metadata generation models, then Paseo's small models that are installed, such as Claude Haiku.
@@ -56,8 +56,12 @@ Each answer is a compact button showing the exact message, with a small pencil c
 Tap an ordinary answer to send it; consequential answers open a review step first.
 A star marks the recommendation. After sending, choices collapse to “Reply sent”; outdated
 choices collapse to a short status line. Touch targets remain at least 44 px high.
-Suggestions are omitted when no user response is needed;
-old recaps remain readable without buttons. Use **Regenerate** to get suggestions for an idle bot.
+When there is no explicit decision, contextual follow-ups can offer **Proceed with your
+recommendations** for concrete, pending, in-scope recommendations, or **What's next?** for
+unfinished work with no clear next step. Generic Proceed is not offered for consequential
+recommendations. Completed work, informational exchanges, and missing-access blockers do not
+get filler follow-ups.
+Old recaps remain readable without buttons. Use **Regenerate** to get suggestions for an idle agent.
 
 Sending is always an explicit click, targets that recap's agent, and sends only the displayed
 plain text. Edited messages and model-flagged consequential replies require **Confirm & send**;

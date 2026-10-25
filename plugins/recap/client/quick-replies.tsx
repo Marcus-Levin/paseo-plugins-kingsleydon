@@ -1,4 +1,5 @@
 import { useAgent, useRpc, type PluginHostProps } from "@getpaseo/plugin/client";
+import { Icon } from "@getpaseo/plugin/client/react-native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
@@ -47,7 +48,8 @@ export function QuickReplies({
     paddingHorizontal: 12, paddingVertical: 10, minHeight: 44,
     borderRadius: 8, backgroundColor: theme.colors.surface2,
   };
-  const row = { flexDirection: "row" as const, flexWrap: "wrap" as const, gap: 8 };
+  const row = { flexDirection: "row" as const, flexWrap: "wrap" as const, gap: 6 };
+  const showChoices = !sent && (!stale || query.isPending) && !query.isError;
 
   async function submit(index: number, text: string, confirmed: boolean) {
     if (disabled || lock.current || !text.trim()) return;
@@ -69,25 +71,53 @@ export function QuickReplies({
   }
 
   return (
-    <View style={{ gap: 8, marginTop: 8 }}>
-      {replies.map((reply, index) => (
-        <View key={index} style={{
-          gap: 6, padding: 10, borderRadius: 8, borderWidth: 1,
-          borderColor: index === 0 ? theme.colors.accent : theme.colors.border,
-        }}>
-          <Text style={textStyle}>{reply.label}{index === 0 ? " · Recommended" : ""}</Text>
-          <Text style={muted} selectable>{reply.text}</Text>
-          <View style={row}>
-            {action(needsReplyConfirmation(reply) ? "Review & send" : "Send", () => {
-              mutation.reset();
-              if (needsReplyConfirmation(reply)) setDraft({ index, text: reply.text });
-              else void submit(index, reply.text, false);
-            })}
-            {action("Edit reply", () => { mutation.reset(); setDraft({ index, text: reply.text }); })}
-          </View>
+    <View style={{ gap: 6, marginTop: 6 }}>
+      {showChoices ? (
+        <View style={row}>
+          {replies.map((reply, index) => {
+            const review = needsReplyConfirmation(reply);
+            return (
+              <View key={index} style={{
+                flexDirection: "row", alignItems: "stretch", maxWidth: "100%",
+                borderRadius: 10, borderWidth: 1, overflow: "hidden",
+                backgroundColor: theme.colors.surface2,
+                borderColor: index === 0 ? theme.colors.accent : theme.colors.border,
+              }}>
+                <Pressable accessibilityRole="button"
+                  accessibilityLabel={`${review ? "Review & send" : "Send"}: ${reply.text}${index === 0 ? " (Recommended)" : ""}`}
+                  accessibilityHint={review ? "Review and confirm before sending" : "Sends this exact reply"}
+                  accessibilityState={{ disabled, busy: mutation.isPending }}
+                  disabled={disabled}
+                  onPress={() => {
+                    mutation.reset();
+                    if (review) setDraft({ index, text: reply.text });
+                    else void submit(index, reply.text, false);
+                  }}
+                  style={({ pressed }) => ({
+                    flexShrink: 1, minWidth: 0, minHeight: 44, paddingHorizontal: 10,
+                    paddingVertical: 8, flexDirection: "row", alignItems: "center", gap: 6,
+                    opacity: disabled ? 0.45 : pressed ? 0.8 : 1,
+                  })}>
+                  {index === 0 ? <Icon name="Star" size={12} color={theme.colors.accent} /> : null}
+                  <Text style={{ ...textStyle, flexShrink: 1 }}>{reply.text}</Text>
+                  <Icon name={review ? "Eye" : "Send"} size={13} color={theme.colors.foregroundMuted} />
+                </Pressable>
+                <Pressable accessibilityRole="button" accessibilityLabel={`Edit reply: ${reply.label}`}
+                  accessibilityState={{ disabled }} disabled={disabled}
+                  onPress={() => { mutation.reset(); setDraft({ index, text: reply.text }); }}
+                  style={({ pressed }) => ({
+                    minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center",
+                    borderLeftWidth: 1, borderLeftColor: theme.colors.border,
+                    opacity: disabled ? 0.45 : pressed ? 0.8 : 1,
+                  })}>
+                  <Icon name="Pencil" size={14} color={theme.colors.foregroundMuted} />
+                </Pressable>
+              </View>
+            );
+          })}
         </View>
-      ))}
-      {draft ? (
+      ) : null}
+      {draft && showChoices ? (
         <View style={{ gap: 8 }}>
           <Text style={textStyle}>Review the exact message before sending</Text>
           <TextInput accessibilityLabel="Reply text" multiline maxLength={1000}

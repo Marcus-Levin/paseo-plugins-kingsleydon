@@ -52,8 +52,11 @@ Recaps start with the next completed turn of each agent. For an agent that is al
 ## Quick replies in this fork
 
 New recaps can include suggested answers in both the conversation and the expanded Recap card.
-Each shows the full message, a **Send** (or **Review & send**) button, and **Edit reply**.
-The first answer is recommended. Suggestions are omitted when no user response is needed;
+Each answer is a compact button showing the exact message, with a small pencil control for editing.
+Tap an ordinary answer to send it; consequential answers open a review step first.
+A star marks the recommendation. After sending, choices collapse to “Reply sent”; outdated
+choices collapse to a short status line. Touch targets remain at least 44 px high.
+Suggestions are omitted when no user response is needed;
 old recaps remain readable without buttons. Use **Regenerate** to get suggestions for an idle bot.
 
 Sending is always an explicit click, targets that recap's agent, and sends only the displayed

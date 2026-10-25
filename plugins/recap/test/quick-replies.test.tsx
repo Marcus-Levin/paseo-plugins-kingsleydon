@@ -15,6 +15,7 @@ vi.mock("@getpaseo/plugin/client", () => ({
   useAgent: () => state.unavailable,
   useRpc: (contract: { name: string }) => contract.name === "recap.get" ? state.get : state.send,
 }));
+vi.mock("@getpaseo/plugin/client/react-native", () => ({ Icon: "Icon" }));
 vi.mock("react-native", () => ({
   View: "View", Text: "Text", Pressable: "Pressable", TextInput: "TextInput",
 }));
@@ -58,11 +59,21 @@ async function mount(options: { stale?: boolean; flagged?: boolean; legacy?: boo
 }
 function button(name: string) {
   return rendered!.root.findAll((node) =>
-    node.type === ("Pressable" as unknown) && node.props.accessibilityLabel === name)[0]!;
+    node.type === ("Pressable" as unknown) && (node.props.accessibilityLabel === name ||
+      node.props.accessibilityLabel?.startsWith(`${name}:`)))[0]!;
 }
 function text() { return JSON.stringify(rendered!.toJSON()); }
 
 describe("recap reply controls", () => {
+  it("uses the exact answer as the button text without a duplicate label or separate Send row", async () => {
+    await mount();
+    const send = button("Send");
+    expect(send.findAllByType("Text" as never).map((node) => node.props.children)).toEqual([reply.text]);
+    expect(send.findAllByType("Icon" as never).map((node) => node.props.name)).toEqual(["Star", "Send"]);
+    expect(button("Edit reply").findAllByType("Text" as never)).toHaveLength(0);
+    expect(text()).not.toContain("· Recommended");
+  });
+
   it("shows the exact reply, marks the recommendation, and sends to the right agent", async () => {
     await mount();
     expect(text()).toContain("Recommended");
@@ -72,7 +83,8 @@ describe("recap reply controls", () => {
       agentId: "a", replyId: "unique", index: 0, text: reply.text, confirmed: false,
     });
     expect(text()).toContain("Reply sent.");
-    expect(button("Send").props.disabled).toBe(true);
+    expect(button("Send")).toBeUndefined();
+    expect(text()).not.toContain("Pencil");
   });
 
   it("opens a review step for consequential replies and cancellation never sends", async () => {
@@ -103,9 +115,9 @@ describe("recap reply controls", () => {
     }));
   });
 
-  it.each([{ stale: true }, { legacy: true }])("disables stale or legacy rows: %j", async (options) => {
+  it.each([{ stale: true }, { legacy: true }])("collapses stale or legacy rows: %j", async (options) => {
     await mount(options);
-    expect(button("Send").props.disabled).toBe(true);
+    expect(button("Send")).toBeUndefined();
     expect(text()).toContain("Out of date");
     expect(state.send).not.toHaveBeenCalled();
   });

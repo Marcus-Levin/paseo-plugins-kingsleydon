@@ -1,6 +1,6 @@
 # Quick-reply implementation and verification
 
-## Scope
+## Initial implementation scope (before installation)
 
 Branch: `feat/recap-quick-replies`. Adds recommended-first suggested answers to new recap
 rows and the expanded card, with Send, Edit reply, and an explicit review step for edits or
@@ -10,7 +10,7 @@ No running plugin, bot, settings, or daemon has been changed. The original plugi
 location are retained: installing this fork would replace the existing recap plugin, not add
 another instance. No npm release or GitHub publication is part of this change.
 
-## Checks
+## Initial implementation checks
 
 Run from `plugins/recap`:
 
@@ -28,7 +28,22 @@ Run from `plugins/recap`:
 - Scheduler tests check suggestion storage and observed turn/permission changes before send.
 - `git diff --check`: passes.
 
-## Limits and follow-up
+## Installation and compact layout follow-up
+
+The user approved replacement of the original plugin. The fork is installed as a local directory
+plugin at `/home/marcus/projects/paseo-plugins-fork/plugins/recap` under the original runtime ID.
+It loaded successfully without restarting the daemon. Settings were restored from backup after
+removal of the npm installation, and existing saved agent recaps were retained.
+Rollback source/settings/data are at `/home/marcus/.paseo/recap-backup-uBBIzeDH`.
+
+The user subsequently supplied a native screenshot showing successful reply delivery, but oversized
+answer cards. The follow-up replaces those cards with exact-text answer buttons and pencil controls,
+marks the recommendation with a star, and collapses sent/outdated choices. It retains 44 px touch
+targets and the existing confirmation flow. Typechecking and all 135 default tests pass.
+Added component coverage checks single-copy button text, icon-only editing, and collapsed sent/stale
+states. Native appearance of the new compact layout still needs user confirmation.
+
+## Original limits and follow-up
 
 - Live Paseo desktop/mobile rendering and delivery to a test agent have **not** been verified.
   Installation and live acceptance are deferred pending Marcus's approval. After approval, install

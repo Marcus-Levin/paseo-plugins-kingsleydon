@@ -98,6 +98,25 @@ afterEach(() => {
 });
 
 describe("RecapScheduler", () => {
+  it("publishes a sendable next-step shortcut even when the model returns no suggestions", async () => {
+    const { scheduler, generate, store, publish } = setup(EVERY_TURN);
+    generate.mockResolvedValue({
+      summary: "All requested work is done.", nextAction: null, replies: [],
+      provider: "claude", model: "haiku",
+    });
+    await endTurn(scheduler, agent("a"), turns(1));
+    await vi.advanceTimersByTimeAsync(10_000);
+    const recap = store.get("a")!;
+    expect(recap.replies).toEqual([
+      { label: "What's next?", text: "What's next?", requiresConfirmation: false },
+    ]);
+    expect(recap.replyId).toBeTypeOf("string");
+    expect(recap.conversationKey).not.toBeNull();
+    expect(scheduler.canReply(recap)).toBe(true);
+    expect(publish).toHaveBeenCalledWith(recap);
+    scheduler.dispose();
+  });
+
   it("stores suggestions and rejects sending after a new turn or native permission request", async () => {
     const { scheduler, generate, store, publish } = setup(EVERY_TURN);
     generate.mockResolvedValue({
@@ -108,7 +127,8 @@ describe("RecapScheduler", () => {
     await endTurn(scheduler, agent("a"), turns(1));
     await vi.advanceTimersByTimeAsync(10_000);
     const recap = store.get("a")!;
-    expect(recap.replies).toHaveLength(1);
+    expect(recap.replies).toHaveLength(2);
+    expect(recap.replies[1]?.text).toBe("What's next?");
     expect(recap.replyId).toBeTypeOf("string");
     expect(recap.conversationKey).toBe(conversationKey(turns(1)));
     expect(publish).toHaveBeenCalledWith(recap);

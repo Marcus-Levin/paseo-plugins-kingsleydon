@@ -56,11 +56,13 @@ Each answer is a compact button showing the exact message, with a small pencil c
 Tap an ordinary answer to send it; consequential answers open a review step first.
 A star marks the recommendation. After sending, choices collapse to “Reply sent”; outdated
 choices collapse to a short status line. Touch targets remain at least 44 px high.
-When there is no explicit decision, contextual follow-ups can offer **Proceed with your
-recommendations** for concrete, pending, in-scope recommendations, or **What's next?** for
-unfinished work with no clear next step. Generic Proceed is not offered for consequential
-recommendations. Completed work, informational exchanges, and missing-access blockers do not
-get filler follow-ups.
+Every new or regenerated recap includes **What's next?**, even after completed work or an
+informational reply. This fixed English shortcut asks for guidance; it does not authorize action
+or assert that work remains. The server reserves one of the three reply slots for it, even if the
+model returns no suggestions. Direct answers and concrete recommendations stay first.
+**Proceed with your recommendations** is still contextual: it requires concrete, pending,
+in-scope recommendations and is not offered for consequential recommendations, completed work,
+or missing-access blockers. Native permission and idle-state checks still apply to every button.
 Old recaps remain readable without buttons. Use **Regenerate** to get suggestions for an idle agent.
 
 Sending is always an explicit click, targets that recap's agent, and sends only the displayed

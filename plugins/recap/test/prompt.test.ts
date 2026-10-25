@@ -14,7 +14,7 @@ describe("renderPrompt", () => {
     expect(prompt).toContain('"Proceed with your recommendations"');
     expect(prompt).toContain('"What\'s next?"');
     expect(prompt).toContain("Do not offer this generic authorization");
-    expect(prompt).toContain("No follow-ups for completed work");
+    expect(prompt).toContain("must remain available even after completed work");
     expect(prompt).toContain("missing user input/access");
   });
 

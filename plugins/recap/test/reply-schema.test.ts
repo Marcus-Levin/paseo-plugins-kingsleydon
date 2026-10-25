@@ -9,7 +9,7 @@ describe("suggested answer contracts", () => {
   it("validates model suggestions and preserves recommended-first ordering", () => {
     expect(parseRecapOutput({ summary: "S", next_action: "Choose", replies: [reply] })?.replies).toEqual([reply]);
     expect(RECAP_JSON_SCHEMA.required).toContain("replies");
-    expect(renderPrompt("", { goal: null, activeTask: null })).toContain("Otherwise []");
+    expect(renderPrompt("", { goal: null, activeTask: null })).toContain("Always reserve one slot");
   });
   it.each([
     Array(4).fill(reply), [{ ...reply, text: "" }], [{ ...reply, label: "x".repeat(61) }],

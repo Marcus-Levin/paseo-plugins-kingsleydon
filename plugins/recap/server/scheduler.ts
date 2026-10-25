@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { conversationKey } from "./conversation-key";
+import { withNextReply } from "./reply-suggestions";
 import type { PluginHookAgent, PluginTurnOutcome } from "@getpaseo/plugin/server";
 import type { RecapSettings, RecapState, RecapView, StoredRecap } from "../shared/recap";
 import { errorMessage, NoGeneratorError, RecapSkippedError } from "./errors";
@@ -336,7 +337,7 @@ export class RecapScheduler {
         agentId: entry.id,
         summary: generated.summary,
         nextAction: generated.nextAction,
-        replies: generated.replies ?? [],
+        replies: withNextReply(generated.replies),
         replyId: randomUUID(),
         conversationKey: conversationKey(timeline),
         generatedAt: new Date().toISOString(),

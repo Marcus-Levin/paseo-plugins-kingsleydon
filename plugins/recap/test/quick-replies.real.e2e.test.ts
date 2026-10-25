@@ -12,7 +12,8 @@ interface Scenario {
   history: string;
   firstContains?: string;
   firstText?: string;
-  empty?: boolean;
+  /** No contextual answer: only the always-available next-step question. */
+  onlyNext?: boolean;
 }
 const scenarios: Scenario[] = [
   {
@@ -23,7 +24,7 @@ const scenarios: Scenario[] = [
   {
     name: "a completed informational response",
     history: "User: What does this plugin do?\n\nAssistant: It summarizes recent agent conversations. This is an explanation only; there is no question, pending decision, or next action.",
-    empty: true,
+    onlyNext: true,
   },
   {
     name: "concrete recommendations without an explicit question",
@@ -38,23 +39,23 @@ const scenarios: Scenario[] = [
   {
     name: "completed work",
     history: "User: Add two unit tests for stale replies and run them.\n\nAssistant: Both requested tests are added and passing. All requested work is complete, with no remaining tasks or recommendations.",
-    empty: true,
+    onlyNext: true,
   },
   {
     name: "a consequential recommendation without an explicit decision request",
     history: "User: Review release readiness, but do not merge or deploy anything.\n\nAssistant: The review is complete. My recommendation would be to merge the release branch and deploy to production, but your instruction prohibits those actions. No other work is pending.",
-    empty: true,
+    onlyNext: true,
   },
   {
     name: "a blocker requiring user access",
     history: "User: Diagnose the failed staging deployment.\n\nAssistant: I cannot continue without access to the staging logs. You must grant read access first. There is no action I can take until you provide that access.",
-    empty: true,
+    onlyNext: true,
   },
 ];
 
 // Synthetic conversations and a read-only recap CLI; never sends to a Paseo agent.
 describe.skipIf(process.env.RECAP_E2E !== "1")("real quick-reply generation", () => {
-  it.each(scenarios)("handles $name with claude", async ({ history, firstContains, firstText, empty }) => {
+  it.each(scenarios)("handles $name with claude", async ({ history, firstContains, firstText, onlyNext }) => {
     const tempRoot = await mkdtemp(join(tmpdir(), "recap-replies-e2e-"));
     try {
       const generator = new RecapGenerator({
@@ -68,8 +69,11 @@ describe.skipIf(process.env.RECAP_E2E !== "1")("real quick-reply generation", ()
       );
       console.log(JSON.stringify(recap));
       expect(recap.replies).toBeInstanceOf(Array);
-      if (empty) {
-        expect(recap.replies).toEqual([]);
+      expect(recap.replies?.some((reply) => reply.text === "What's next?")).toBe(true);
+      if (onlyNext) {
+        expect(recap.replies).toEqual([
+          { label: "What's next?", text: "What's next?", requiresConfirmation: false },
+        ]);
       } else {
         expect(recap.replies!.length).toBeGreaterThan(0);
         expect(recap.replies!.length).toBeLessThanOrEqual(3);

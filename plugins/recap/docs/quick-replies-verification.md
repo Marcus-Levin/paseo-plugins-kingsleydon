@@ -56,6 +56,22 @@ work, prohibited consequential recommendation, and missing-access blocker. The t
 follow-up cases produced the exact requested wording as the first reply, unflagged for confirmation.
 No messages were sent to real Paseo agents by these generation tests.
 
+## Always-available next-step question
+
+The user reported that the completed/informational filter hid all buttons in a real recap.
+At the user's direction, every new or regenerated recap now reserves a slot for “What's next?”,
+including completed work and informational exchanges. A server-side helper guarantees this when
+the model returns no suggestions, deduplicates it, caps replies at three, and preserves the first
+contextual recommendation. It never invents a generic Proceed authorization. Existing stored
+recaps are not migrated; regenerate them to get the new shortcut.
+
+Typechecking and all 142 default tests pass, including a scheduler publication test for empty
+model output and five deterministic helper tests. All seven updated real-generation scenarios
+pass with the shortcut present. The initial real run exposed a fabricated “I've granted access”
+reply for a missing-access blocker; the prompt now explicitly forbids claiming unrecorded user
+actions and restricts those blockers to the safe question. The complete real suite passed after
+that correction. Semantic model classification remains best effort, not a security boundary.
+
 ## Original limits and follow-up
 
 - Live Paseo desktop/mobile rendering and delivery to a test agent have **not** been verified.

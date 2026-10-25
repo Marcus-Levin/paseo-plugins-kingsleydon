@@ -9,6 +9,7 @@ import type { PaseoApi } from "./server/paseo-types";
 import { runProcess } from "./server/process";
 import { RecapScheduler } from "./server/scheduler";
 import { RecapStore } from "./server/store";
+import { createReplySender } from "./server/replies";
 import { UsageGuard } from "./server/usage";
 import {
   RECAP_TIMELINE_KIND,
@@ -16,6 +17,7 @@ import {
   recapListRpc,
   recapModelPlanRpc,
   recapRegenerateRpc,
+  recapReplyRpc,
   recapSettings,
   type RecapSettings,
   type RecapTimelineData,
@@ -96,7 +98,10 @@ export default function contribute(server: PluginServerContext) {
       };
     },
     async publish(recap) {
-      const data: RecapTimelineData = { summary: recap.summary, nextAction: recap.nextAction };
+      const data: RecapTimelineData = {
+        summary: recap.summary, nextAction: recap.nextAction,
+        replies: recap.replies, replyId: recap.replyId,
+      };
       await requirePaseo().agents.ref(recap.agentId).timeline.append({
         type: "plugin",
         // One row per recap, so each lands after the turn it summarizes.
@@ -136,6 +141,30 @@ export default function contribute(server: PluginServerContext) {
       await scheduler.archived(agent);
     }),
   ];
+
+  const sendReply = createReplySender({
+    get: (id) => store.get(id),
+    consume: (id, replyId) => store.consumeReply(id, replyId),
+    canSend: (recap) => scheduler.canReply(recap),
+    async fetch(id) {
+      const payload = await requirePaseo().agents.ref(id).timeline.refetch({
+        direction: "tail", projection: "canonical", limit: TIMELINE_FETCH_LIMIT,
+      });
+      if (payload.error) throw new Error("Could not check the conversation. Try again.");
+      return {
+        timeline: payload.entries.map((entry) => entry.item),
+        available: payload.agent?.status === "idle" &&
+          !payload.agent.archivedAt && !payload.agent.providerUnavailable &&
+          payload.agent.pendingPermissions.length === 0,
+      };
+    },
+    send: (id, text, messageId) => requirePaseo().agents.ref(id).send(text, { messageId }),
+  });
+  server.handle(recapReplyRpc, async (input, context) => {
+    paseo = context.paseo;
+    await ready;
+    return sendReply(input);
+  });
 
   server.handle(recapGetRpc, async ({ agentId }, context) => {
     paseo = context.paseo;

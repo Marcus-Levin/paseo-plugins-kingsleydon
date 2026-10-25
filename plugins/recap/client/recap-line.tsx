@@ -3,12 +3,13 @@ import { Icon } from "@getpaseo/plugin/client/react-native";
 import { useMemo } from "react";
 import { Text, View } from "react-native";
 import type { RecapTimelineData } from "../shared/recap";
+import { QuickReplies } from "./quick-replies";
 
 /**
  * The recap as a muted line after the turn it summarizes, sized like Paseo's compaction marker.
  * Plain text only: model output is untrusted.
  */
-export function RecapLine({ item, theme }: PluginTimelineItemProps<RecapTimelineData>) {
+export function RecapLine({ item, theme, agentId }: PluginTimelineItemProps<RecapTimelineData>) {
   const styles = useMemo(
     () => ({
       row: { flexDirection: "row" as const, alignItems: "flex-start" as const, gap: 8, paddingVertical: 8 },
@@ -34,6 +35,10 @@ export function RecapLine({ item, theme }: PluginTimelineItemProps<RecapTimeline
             <Text style={styles.label}>Next: </Text>
             {nextAction}
           </Text>
+        ) : null}
+        {item.data.replyId && item.data.replies.length > 0 ? (
+          <QuickReplies key={item.data.replyId} agentId={agentId} replyId={item.data.replyId}
+            replies={item.data.replies} theme={theme} />
         ) : null}
       </View>
     </View>

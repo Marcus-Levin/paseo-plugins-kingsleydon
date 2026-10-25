@@ -9,6 +9,10 @@ Recaps are written by a command line tool on the host running the Paseo daemon. 
 ## What you get
 
 - **Recap line.** About 40 words after a completed turn, with a **Next** step when one was agreed or asked.
+- **Suggested answers (fork).** When a bot needs your answer, new recaps offer up to three
+  plain-text replies with the recommendation first. Read the full message, then Send or Edit reply.
+  Consequential replies and edits require confirmation. Outdated suggestions cannot send; a
+  disconnected send is never automatically retried. Native tool approvals remain separate.
 - **Recap pill.** A pill above the composer on every agent shows how old the latest recap is. Tap it to read the recap, generate one now, regenerate it, or see the previous four. The `/paseo-recap` command does the same. Claude agents keep their own `/recap` from Claude Code.
 - **Automatic timing.** The first recap comes after your third message, then one after each completed turn once the agent has been quiet for 10 seconds. Replying sooner skips that turn.
 
@@ -31,6 +35,8 @@ A recap reads only the text of recent user and assistant messages, short error m
 With **Same as agent** or **Metadata model**, a model that is unavailable or fails is followed by the next one: the agent's own provider first (for Same as agent, when it has a small model), then the models in Paseo's metadata generation settings, then Paseo's small models that are installed (Claude Haiku, GPT-5.4 mini, MiniMax M3, Nemotron 3 Super). Any of those providers can therefore receive the conversation text. Unlike Paseo's own metadata generation, a recap never falls back to the agent's large model. Choosing Claude, Codex, or OpenCode sends recaps only to that provider, with no fallback.
 
 Claude runs with no tools, MCP servers, or user settings. Codex runs in a read-only sandbox with your own Codex configuration, which includes any MCP servers you have set up there. OpenCode runs its read-only plan agent. OpenCode 1.x uses `--pure`; 2.x has no equivalent, so OpenCode plugins load. Each run uses a temporary folder. Claude and Codex runs are not saved as sessions. OpenCode always saves one, and the plugin deletes it right after the run; if that deletion fails, the session stays in OpenCode. On OpenCode 2.x, both the run and session deletion use `--standalone` to avoid a persistent background service.
+
+Suggested answers stay with the saved recap. Clicking Send adds the selected answer to the agent's conversation as your message. Nothing is sent automatically.
 
 Recaps are saved with owner-only permissions in the Paseo data folder, kept for 30 days, and deleted when the agent is archived.
 

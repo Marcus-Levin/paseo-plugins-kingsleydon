@@ -4,6 +4,7 @@ import { recapSettings, type RecapSettings, type StoredRecap } from "../shared/r
 import type { GeneratedRecap } from "../server/generators";
 import type { AgentTimelineItem } from "../server/paseo-types";
 import { NoGeneratorError, RecapSkippedError } from "../server/errors";
+import { conversationKey } from "../server/conversation-key";
 import {
   CHILD_BLOCK_MAX_MS,
   RecapScheduler,
@@ -97,6 +98,30 @@ afterEach(() => {
 });
 
 describe("RecapScheduler", () => {
+  it("stores suggestions and rejects sending after a new turn or native permission request", async () => {
+    const { scheduler, generate, store, publish } = setup(EVERY_TURN);
+    generate.mockResolvedValue({
+      summary: "Waiting on tests", nextAction: "Choose",
+      replies: [{ label: "Add tests", text: "Add tests.", requiresConfirmation: false }],
+      provider: "claude", model: "haiku",
+    });
+    await endTurn(scheduler, agent("a"), turns(1));
+    await vi.advanceTimersByTimeAsync(10_000);
+    const recap = store.get("a")!;
+    expect(recap.replies).toHaveLength(1);
+    expect(recap.replyId).toBeTypeOf("string");
+    expect(recap.conversationKey).toBe(conversationKey(turns(1)));
+    expect(publish).toHaveBeenCalledWith(recap);
+    expect(scheduler.canReply(recap)).toBe(true);
+    scheduler.permissionRequested(agent("a"), "perm");
+    expect(scheduler.canReply(recap)).toBe(false);
+    await scheduler.permissionResolved(agent("a"), "perm");
+    expect(scheduler.canReply(recap)).toBe(true);
+    scheduler.turnStarted(agent("a"));
+    expect(scheduler.canReply(recap)).toBe(false);
+    scheduler.dispose();
+  });
+
   it("by default recaps after 3 messages, then every completed turn, 10 seconds after each", async () => {
     const { scheduler, generate } = setup({});
     await endTurn(scheduler, agent("a"), turns(2));

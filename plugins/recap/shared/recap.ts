@@ -75,6 +75,16 @@ export type RecapSettings = z.output<typeof recapSettings.schema>;
 export const RECAP_SUMMARY_MAX_CHARS = 700;
 export const RECAP_NEXT_ACTION_MAX_CHARS = 200;
 
+/** Model output is plain text, never an executable action. The first reply is recommended. */
+export const SuggestedReplySchema = z.object({
+  label: z.string().trim().min(1).max(60),
+  text: z.string().trim().min(1).max(1000),
+  requiresConfirmation: z.boolean(),
+});
+export type SuggestedReply = z.output<typeof SuggestedReplySchema>;
+export const SuggestedRepliesSchema = z.array(SuggestedReplySchema).max(3);
+export const ReplyTextSchema = z.string().trim().min(1).max(1000);
+
 const ModelRefSchema = z.object({ provider: z.string(), model: z.string().nullable() });
 export type ModelRef = z.output<typeof ModelRefSchema>;
 
@@ -82,6 +92,9 @@ export const StoredRecapSchema = z.object({
   agentId: z.string(),
   summary: z.string(),
   nextAction: z.string().nullable(),
+  replies: SuggestedRepliesSchema.default([]),
+  replyId: z.string().nullable().default(null),
+  conversationKey: z.string().nullable().default(null),
   generatedAt: z.string(),
   revision: z.number().int().nonnegative(),
   turnCount: z.number().int().nonnegative(),
@@ -104,6 +117,8 @@ export const RECAP_TIMELINE_KIND = "recap";
 export const RecapTimelineDataSchema = z.object({
   summary: z.string(),
   nextAction: z.string().nullable(),
+  replies: SuggestedRepliesSchema.default([]),
+  replyId: z.string().nullable().default(null),
 });
 export type RecapTimelineData = z.output<typeof RecapTimelineDataSchema>;
 
@@ -147,6 +162,19 @@ export const recapRegenerateRpc = defineRpc({
   name: "recap.regenerate",
   input: z.object({ agentId: z.string().min(1) }),
   output: RecapViewSchema,
+});
+
+/** Guarded server operation: validates freshness and consumes the recap before sending. */
+export const recapReplyRpc = defineRpc({
+  name: "recap.reply",
+  input: z.object({
+    agentId: z.string().min(1),
+    replyId: z.string().min(1),
+    index: z.number().int().min(0).max(2),
+    text: ReplyTextSchema.optional(),
+    confirmed: z.boolean().default(false),
+  }),
+  output: z.object({ sent: z.literal(true) }),
 });
 
 export const recapModelPlanRpc = defineRpc({

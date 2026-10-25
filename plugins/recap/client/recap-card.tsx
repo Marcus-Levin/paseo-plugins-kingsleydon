@@ -6,12 +6,9 @@ import { useMemo, useState, type ReactNode } from "react";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import { recapGetRpc, recapRegenerateRpc, type RecapView, type StoredRecap } from "../shared/recap";
 import { relativeTime } from "./format";
+import { QuickReplies, recapQueryKey } from "./quick-replies";
 
 const GENERATING_POLL_MS = 2_000;
-
-function recapQueryKey(agentId: string) {
-  return ["paseo-recap", "recap", agentId] as const;
-}
 
 type Theme = PluginHostProps["theme"];
 
@@ -79,6 +76,10 @@ function RecapBody({
           <Text style={styles.nextLabel}>Next: </Text>
           {recap.nextAction}
         </Text>
+      ) : null}
+      {!muted && recap.replyId && recap.replies.length > 0 ? (
+        <QuickReplies key={recap.replyId} agentId={recap.agentId} replyId={recap.replyId}
+          replies={recap.replies} theme={theme} />
       ) : null}
       <View style={styles.row}>
         <Text style={styles.metaText}>

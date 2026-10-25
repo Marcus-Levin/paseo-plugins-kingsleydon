@@ -1,0 +1,49 @@
+# Quick-reply implementation and verification
+
+## Scope
+
+Branch: `feat/recap-quick-replies`. Adds recommended-first suggested answers to new recap
+rows and the expanded card, with Send, Edit reply, and an explicit review step for edits or
+consequential answers. Existing saved recaps and timeline rows remain readable.
+
+No running plugin, bot, settings, or daemon has been changed. The original plugin ID and data
+location are retained: installing this fork would replace the existing recap plugin, not add
+another instance. No npm release or GitHub publication is part of this change.
+
+## Checks
+
+Run from `plugins/recap`:
+
+- `npm run typecheck`: passes.
+- `npm test`: 134 tests pass; four opt-in real CLI tests are skipped by default.
+- `RECAP_E2E=1 npx vitest run test/quick-replies.real.e2e.test.ts`: two tests pass using
+  Claude Haiku and synthetic conversation text. An unresolved test-strategy choice produces
+  unit/integration replies with the recommendation first; an informational answer produces `[]`.
+  These tests do not send messages to any Paseo agent.
+- React component tests use real hooks and TanStack Query with React Native host-control stubs:
+  Send, Edit, Confirm, Cancel, outdated rows, unavailable agents, duplicate presses, and errors.
+- Server tests cover exact text/target routing, confirmation enforcement, changed conversations,
+  concurrent clients, regeneration, pending availability, failed persistence, and uncertain delivery.
+- Store tests prove a consumed reply stays disabled after reload and write failures prevent sending.
+- Scheduler tests check suggestion storage and observed turn/permission changes before send.
+- `git diff --check`: passes.
+
+## Limits and follow-up
+
+- Live Paseo desktop/mobile rendering and delivery to a test agent have **not** been verified.
+  Installation and live acceptance are deferred pending Marcus's approval. After approval, install
+  this source on the intended host and test an expendable agent with an ordinary reply, edited
+  reply, consequential confirmation, stale recap, and a second client. Reopen this work if any
+  control is clipped, an old reply sends, or the wrong text/agent receives a response.
+- Consequence classification uses the recap model plus an English keyword backstop; it is not
+  a semantic security boundary. The exact suggested text is always visible. Native permission
+  approvals remain separate.
+- The SDK has no atomic compare-and-send operation. The server checks a fresh conversation tail
+  and agent status, persists a one-shot claim, checks observed hook changes, and sends immediately.
+  A concurrent change after the final check remains possible.
+- A disconnected send can have been accepted already. Its suggestion is consumed even on failure;
+  inspect the conversation before regenerating. No automatic retry is attempted.
+- `npm audit` reports four inherited dependency findings (one moderate, one high, two critical).
+  The affected locked versions are unchanged from upstream: Vitest/mocker 3.2.7, tinypool 1.1.1,
+  and Zod 4.6.5. Dependency remediation is separate from this feature. Vitest is development-only;
+  Paseo supplies the runtime SDK/Zod rather than shipping this package's development installation.

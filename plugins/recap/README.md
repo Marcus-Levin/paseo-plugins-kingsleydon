@@ -16,6 +16,9 @@ OpenCode, OMP, Pi, and custom agents.
 - **Recap pill on every agent.** Shows the latest recap's age; tap it to read, regenerate, or see
   earlier recaps, or to generate one for an agent that has none yet. `/paseo-recap` does the same
   (Claude agents keep Claude Code's own `/recap`).
+- **Suggested answers (fork).** Up to three replies beneath a recap when the agent is waiting
+  for your answer, recommended choice first. Send ordinary replies with one click, or edit before
+  sending. Consequential replies open a confirmation step.
 - **Picks a model like Paseo does.** Recaps use the same order as Paseo's metadata generation: your
   metadata generation models, then Paseo's small models that are installed, such as Claude Haiku.
   Never the agent's large model. Or choose any Claude, Codex, or OpenCode model; the settings screen
@@ -46,6 +49,31 @@ latest source with `paseo plugin install github:kingsleydon/paseo-plugins:plugin
 Recaps start with the next completed turn of each agent. For an agent that is already idle, tap its
 **Recap** pill and choose **Generate**.
 
+## Quick replies in this fork
+
+New recaps can include suggested answers in both the conversation and the expanded Recap card.
+Each shows the full message, a **Send** (or **Review & send**) button, and **Edit reply**.
+The first answer is recommended. Suggestions are omitted when no user response is needed;
+old recaps remain readable without buttons. Use **Regenerate** to get suggestions for an idle bot.
+
+Sending is always an explicit click, targets that recap's agent, and sends only the displayed
+plain text. Edited messages and model-flagged consequential replies require **Confirm & send**;
+a conservative English keyword check also catches common authorizations. This classification is
+best effort, not a permissions or safety boundary: read the full answer before sending it.
+Native tool permission approvals remain separate.
+
+The server rechecks the conversation tail, idle status, and pending permissions, then durably
+consumes the suggestion before sending. Only the latest recap can send, once, across clients and
+plugin restarts. A failed or disconnected send is not retried because it may already have arrived:
+check the conversation before generating fresh suggestions. Recap regeneration replaces old
+choices. Hook changes observed during persistence also cancel sending; the SDK does not offer an
+atomic compare-and-send operation, so another client can still change the conversation after
+the final check.
+
+This source keeps the original plugin ID (`paseo-recap`) and data location so installation would
+replace the existing plugin and reuse its settings, not create a second copy. Installation is a
+separate, explicit step; simply cloning or testing this fork changes no running plugin.
+
 ## Settings
 
 **Settings → Plugins → paseo-recap → Recap.** Numbers and model names are typed in and validated as
@@ -67,7 +95,7 @@ you type.
 1. When a turn completes and the agent stays quiet for the wait time, the daemon-side plugin takes
    the recent user and assistant text and short error messages (up to 300 characters each), never
    tool output, file contents, or reasoning, and asks a local CLI for a structured
-   `{ summary, next_action }` recap.
+   `{ summary, next_action, replies }` recap.
 2. The recap is stored under `$PASEO_HOME/plugin-data/paseo-recap/` and appended to the
    conversation as a plugin row. A new turn cancels a pending recap and marks the last one out of
    date.
@@ -99,6 +127,9 @@ Code, Codex, and OMP.
   persistent background service.
 - Recaps are stored with owner-only permissions, kept for 30 days, and deleted when the agent is
   archived. Recap rows in the conversation live in daemon memory and are gone after a restart.
+- Suggested replies are model-generated text stored with the recap. No reply is sent until you
+  click Send or Confirm & send. The selected answer (including edits) then becomes a normal user
+  message in the agent's conversation; the recap itself remains display-only.
 - Like every Paseo plugin, this is trusted code that runs unsandboxed on the daemon host.
 
 ## Development

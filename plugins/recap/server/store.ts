@@ -85,13 +85,23 @@ export class RecapStore {
     return this.#persist();
   }
 
+  /** One-shot durable claim. Never restore it after an uncertain send result. */
+  consumeReply(agentId: string, replyId: string): Promise<void> {
+    const recaps = this.#agents.get(agentId);
+    if (!recaps || recaps.latest.stale || recaps.latest.replyId !== replyId) {
+      return Promise.reject(new Error("This suggestion is out of date. Generate a new recap."));
+    }
+    this.#agents.set(agentId, { ...recaps, latest: { ...recaps.latest, stale: true } });
+    return this.#persist(true);
+  }
+
   delete(agentId: string): Promise<void> {
     if (!this.#agents.delete(agentId)) return Promise.resolve();
     return this.#persist();
   }
 
   /** Serializes writes; each write replaces the file atomically via rename. */
-  #persist(): Promise<void> {
+  #persist(strict = false): Promise<void> {
     const snapshot = JSON.stringify({ version: 1, agents: Object.fromEntries(this.#agents) });
     const write = async () => {
       await mkdir(dirname(this.#path), { recursive: true, mode: 0o700 });
@@ -100,6 +110,7 @@ export class RecapStore {
       await rename(temp, this.#path);
     };
     this.#writeChain = this.#writeChain.then(write, write);
+    if (strict) return this.#writeChain;
     return this.#writeChain.catch((error: unknown) => {
       this.#log("failed to persist recaps", errorMessage(error));
     });

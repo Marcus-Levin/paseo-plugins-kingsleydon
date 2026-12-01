@@ -1,8 +1,9 @@
-import type { PluginHookAgent } from "@getpaseo/plugin/server";
+import type { PluginHookAgent, PluginTurnOutcome } from "@getpaseo/plugin/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { recapSettings, type RecapSettings, type StoredRecap } from "../shared/recap";
+import { recapSettings, type RecapSettings, type RecapView, type StoredRecap } from "../shared/recap";
 import type { GeneratedRecap } from "../server/generators";
 import type { AgentTimelineItem } from "../server/paseo-types";
+import { RecapStore } from "../server/store";
 import { NoGeneratorError, RecapSkippedError } from "../server/errors";
 import { conversationKey } from "../server/conversation-key";
 import {
@@ -16,8 +17,8 @@ import {
 
 const DELAY_MS = 120_000;
 
-function agent(id: string, parentAgentId: string | null = null): PluginHookAgent {
-  return { id, workspaceId: "ws", parentAgentId, provider: "claude", cwd: "/repo", title: "Ship recaps" };
+function agent(id: string, parentAgentId: string | null = null, background = false): PluginHookAgent {
+  return { id, workspaceId: "ws", parentAgentId, provider: "claude", cwd: "/repo", title: "Ship recaps", background, metadata: {} };
 }
 
 function turns(count: number): AgentTimelineItem[] {
@@ -26,6 +27,9 @@ function turns(count: number): AgentTimelineItem[] {
     { type: "assistant_message", text: `reply ${index}` },
   ]).flat();
 }
+
+/** What the daemon returns when the scheduler reads an agent's conversation; one turn by default. */
+const conversations = new Map<string, AgentTimelineItem[]>();
 
 class MemoryStore implements RecapStoreLike {
   readonly recaps = new Map<string, StoredRecap>();
@@ -55,8 +59,7 @@ const GATED: Partial<RecapSettings> = { idleDelaySeconds: 120, minTurns: 3, turn
 /** Default wait, but no progress gate, for scenarios that only need one turn. */
 const EVERY_TURN: Partial<RecapSettings> = { minTurns: 1, turnsBetweenRecaps: 1 };
 
-function setup(overrides: Partial<RecapSettings> = GATED) {
-  const store = new MemoryStore();
+function setup(overrides: Partial<RecapSettings> = GATED, store: RecapStoreLike = new MemoryStore()) {
   const settings: RecapSettings = { ...recapSettings.schema.parse({}), ...overrides };
   const generate = vi.fn(
     async (_prompt: string, _signal: AbortSignal, _options: GenerateOptions): Promise<GeneratedRecap> => ({
@@ -66,31 +69,44 @@ function setup(overrides: Partial<RecapSettings> = GATED) {
       model: "haiku",
     }),
   );
-  const fetchAgentContext = vi.fn(async (): Promise<AgentContext> => ({
-    timeline: turns(1),
+  const fetchAgentContext = vi.fn(async (agentId: string): Promise<AgentContext> => ({
+    timeline: conversations.get(agentId) ?? turns(1),
     title: "Fetched",
     workspaceId: "ws-fetched",
     provider: "codex",
     running: false,
   }));
   const publish = vi.fn(async (_recap: StoredRecap) => undefined);
+  const changes: RecapView[] = [];
   const scheduler = new RecapScheduler({
     store,
     generate,
     readSettings: async () => settings,
     fetchAgentContext,
     publish,
+    onChange: (view) => changes.push(view),
     log: () => undefined,
   });
-  return { store, generate, scheduler, settings, fetchAgentContext, publish };
+  return { store, generate, scheduler, settings, fetchAgentContext, publish, changes };
+}
+
+function finishTurn(
+  scheduler: RecapScheduler,
+  a: PluginHookAgent,
+  outcome: PluginTurnOutcome,
+  timeline: AgentTimelineItem[],
+) {
+  conversations.set(a.id, timeline);
+  return scheduler.turnEnded(a, outcome);
 }
 
 async function endTurn(scheduler: RecapScheduler, a: PluginHookAgent, timeline: AgentTimelineItem[]) {
   scheduler.turnStarted(a);
-  await scheduler.turnEnded(a, { kind: "completed" }, timeline);
+  await finishTurn(scheduler, a, { kind: "completed" }, timeline);
 }
 
 beforeEach(() => {
+  conversations.clear();
   vi.useFakeTimers();
 });
 afterEach(() => {
@@ -142,6 +158,57 @@ describe("RecapScheduler", () => {
     scheduler.dispose();
   });
 
+  it("publishes a generated recap and skips CLI retries when metadata cannot be saved", async () => {
+    const log = vi.fn();
+    const setMetadata = vi.fn().mockRejectedValue(new Error("metadata write unavailable"));
+    const store = new RecapStore(() => ({
+      list: async () => ({ entries: [], pageInfo: { nextCursor: null } }),
+      ref: () => ({ refresh: async () => null, setMetadata }),
+    }), "/unused/recaps.json", log);
+    const { scheduler, generate, publish, changes } = setup(EVERY_TURN, store);
+    await endTurn(scheduler, agent("a"), turns(1));
+    await vi.advanceTimersByTimeAsync(10_000 + RETRY_DELAY_MS);
+
+    const recap = store.get("a");
+    expect(recap).toMatchObject({ summary: "Recap text.", stale: false });
+    expect(publish).toHaveBeenCalledExactlyOnceWith(recap);
+    expect(changes.at(-1)).toMatchObject({ state: "idle", recap, error: null });
+    expect(generate).toHaveBeenCalledOnce();
+    expect(setMetadata).toHaveBeenCalledOnce();
+    expect(log).toHaveBeenCalledWith("could not save recap metadata for agent a", "metadata write unavailable");
+  });
+
+  it("ignores background agents for automatic recaps and keeps their parent eligible", async () => {
+    const { scheduler, generate, store } = setup({
+      ...EVERY_TURN, includeSubagents: true, waitForSubagents: true,
+    });
+    const helper = agent("helper", "parent", true);
+    scheduler.turnStarted(helper);
+    await endTurn(scheduler, agent("parent"), turns(1));
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(store.get("parent")).not.toBeNull();
+
+    await finishTurn(scheduler, helper, { kind: "completed" }, turns(1));
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(generate).toHaveBeenCalledOnce();
+    expect(store.get("helper")).toBeNull();
+  });
+
+  it("notifies subscribers of generation, persisted recaps, staleness, and archive", async () => {
+    const { scheduler, changes } = setup(EVERY_TURN);
+    const session = agent("a");
+    await endTurn(scheduler, session, turns(1));
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(changes.map(({ state }) => state)).toEqual(["waiting", "generating", "idle"]);
+    expect(changes.at(-1)?.recap).toMatchObject({ summary: "Recap text.", stale: false });
+
+    scheduler.turnStarted(session);
+    await Promise.resolve();
+    expect(changes.at(-1)?.recap?.stale).toBe(true);
+    await scheduler.archived(session);
+    expect(changes.at(-1)).toMatchObject({ agentId: "a", state: "idle", recap: null });
+  });
+
   it("by default recaps after 3 messages, then every completed turn, 10 seconds after each", async () => {
     const { scheduler, generate } = setup({});
     await endTurn(scheduler, agent("a"), turns(2));
@@ -188,7 +255,7 @@ describe("RecapScheduler", () => {
     await vi.advanceTimersByTimeAsync(1);
     expect(generate).toHaveBeenCalledOnce();
     expect(store.get("a")).toMatchObject({ summary: "Recap text.", turnCount: 3, stale: false });
-    expect(generate.mock.calls[0]?.[0]).toContain("Overall goal: Ship recaps");
+    expect(generate.mock.calls[0]?.[0]).toContain("Overall goal: Fetched");
     expect(publish).toHaveBeenCalledWith(store.get("a"));
   });
 
@@ -213,11 +280,26 @@ describe("RecapScheduler", () => {
     expect(generate).toHaveBeenCalledTimes(2);
   });
 
+  it("skips an automatic recap while the daemon reports the agent running", async () => {
+    const { scheduler, generate, fetchAgentContext } = setup(EVERY_TURN);
+    fetchAgentContext.mockResolvedValueOnce({
+      timeline: turns(1),
+      title: null,
+      workspaceId: null,
+      provider: null,
+      running: true,
+    });
+    await endTurn(scheduler, agent("a"), turns(1));
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(generate).not.toHaveBeenCalled();
+    expect(scheduler.view("a")).toMatchObject({ state: "idle", error: null });
+  });
+
   it("cancels the timer and marks the recap stale when a new turn starts", async () => {
     const { scheduler, generate, store } = setup();
     await endTurn(scheduler, agent("a"), turns(3));
     await vi.advanceTimersByTimeAsync(DELAY_MS);
-    await scheduler.turnEnded(agent("a"), { kind: "completed" }, turns(5));
+    await finishTurn(scheduler, agent("a"), { kind: "completed" }, turns(5));
     scheduler.turnStarted(agent("a"));
     expect(store.get("a")?.stale).toBe(true);
     await vi.advanceTimersByTimeAsync(DELAY_MS * 2);
@@ -249,13 +331,13 @@ describe("RecapScheduler", () => {
   it("skips canceled turns, pending permissions, and running subagents when waiting for them", async () => {
     const { scheduler, generate } = setup({ ...GATED, waitForSubagents: true });
     scheduler.turnStarted(agent("a"));
-    await scheduler.turnEnded(agent("a"), { kind: "canceled", reason: "user" }, turns(3));
+    await finishTurn(scheduler, agent("a"), { kind: "canceled", reason: "user" }, turns(3));
     await vi.advanceTimersByTimeAsync(DELAY_MS);
     expect(generate).not.toHaveBeenCalled();
 
     scheduler.turnStarted(agent("b"));
     scheduler.permissionRequested(agent("b"), "req-1");
-    await scheduler.turnEnded(agent("b"), { kind: "completed" }, turns(3));
+    await finishTurn(scheduler, agent("b"), { kind: "completed" }, turns(3));
     await vi.advanceTimersByTimeAsync(DELAY_MS);
     expect(generate).not.toHaveBeenCalled();
 
@@ -263,7 +345,7 @@ describe("RecapScheduler", () => {
     await endTurn(scheduler, agent("c"), turns(3));
     await vi.advanceTimersByTimeAsync(DELAY_MS);
     expect(generate).not.toHaveBeenCalled();
-    await scheduler.turnEnded(agent("child", "c"), { kind: "completed" }, turns(1));
+    await finishTurn(scheduler, agent("child", "c"), { kind: "completed" }, turns(1));
     await vi.advanceTimersByTimeAsync(DELAY_MS);
     expect(generate).toHaveBeenCalledOnce();
   });
@@ -327,12 +409,12 @@ describe("RecapScheduler", () => {
     expect(store.get("a")).toBeNull();
     expect(scheduler.list()).toEqual([]);
   });
-  it("passes the agent's provider to the generator and records agent context", async () => {
+  it("passes the agent's provider to the generator and records the daemon's agent context", async () => {
     const { scheduler, generate, store } = setup(EVERY_TURN);
-    await endTurn(scheduler, { ...agent("a"), provider: "codex" }, turns(1));
+    await endTurn(scheduler, agent("a"), turns(1));
     await vi.advanceTimersByTimeAsync(10_000);
     expect(generate.mock.calls[0]?.[2]).toEqual({ agentProvider: "codex", trigger: "auto" });
-    expect(store.get("a")?.agent).toEqual({ title: "Ship recaps", workspaceId: "ws", provider: "codex" });
+    expect(store.get("a")?.agent).toEqual({ title: "Fetched", workspaceId: "ws-fetched", provider: "codex" });
   });
 
   it("counts user turns over the full timeline while keeping only recent exchanges", async () => {
@@ -357,7 +439,7 @@ describe("RecapScheduler", () => {
     const { scheduler, generate } = setup(EVERY_TURN);
     scheduler.turnStarted(agent("a"));
     scheduler.permissionRequested(agent("a"), "req");
-    await scheduler.turnEnded(agent("a"), { kind: "completed" }, turns(1));
+    await finishTurn(scheduler, agent("a"), { kind: "completed" }, turns(1));
     await vi.advanceTimersByTimeAsync(60_000);
     expect(generate).not.toHaveBeenCalled();
     await scheduler.permissionResolved(agent("a"), "req");
@@ -396,7 +478,7 @@ describe("RecapScheduler", () => {
     fetchAgentContext.mockRejectedValueOnce(new Error("offline"));
     const view = await scheduler.regenerate("x");
     expect(generate).not.toHaveBeenCalled();
-    expect(view).toMatchObject({ state: "error", error: "Could not read the conversation." });
+    expect(view).toMatchObject({ state: "error", error: "Could not generate a recap." });
   });
 
   it("reports an empty conversation on manual recaps", async () => {

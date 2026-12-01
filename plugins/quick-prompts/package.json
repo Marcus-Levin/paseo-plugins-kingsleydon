@@ -1,6 +1,6 @@
 {
   "name": "paseo-quick-prompts",
-  "version": "0.1.2",
+  "version": "0.3.0",
   "description": "Saved prompts as one-tap pills above every agent's composer.",
   "license": "MIT",
   "files": [
@@ -20,7 +20,7 @@
     "test": "vitest run"
   },
   "devDependencies": {
-    "@getpaseo/plugin": "0.11.2",
+    "@getpaseo/plugin": "0.17.5",
     "@tanstack/react-query": "^5.90.11",
     "@types/react": "~19.2.0",
     "react": "19.1.0",

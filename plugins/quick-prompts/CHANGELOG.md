@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.3.0](https://github.com/kingsleydon/paseo-plugins/compare/quick-prompts-v0.2.0...quick-prompts-v0.3.0) (2026-11-26)
+
+
+### Features
+
+* **quick-prompts:** option to insert prompts instead of sending ([#30](https://github.com/kingsleydon/paseo-plugins/issues/30)) ([f58fd39](https://github.com/kingsleydon/paseo-plugins/commit/f58fd39121ad880f05da97c56aba79b6e690a5ff))
+
+## [0.2.0](https://github.com/kingsleydon/paseo-plugins/compare/quick-prompts-v0.1.2...quick-prompts-v0.2.0) (2026-10-28)
+
+
+### Features
+
+* **quick-prompts:** export and import prompts ([#26](https://github.com/kingsleydon/paseo-plugins/issues/26)) ([8328c52](https://github.com/kingsleydon/paseo-plugins/commit/8328c527bc3441d6721fb75fb93d01d4464d9c84))
+
 ## [0.1.2](https://github.com/kingsleydon/paseo-plugins/compare/quick-prompts-v0.1.1...quick-prompts-v0.1.2) (2026-10-14)
 
 ### Documentation

@@ -99,3 +99,59 @@ it("keeps hooks and RPCs available after a load failure and pushes recovered rec
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+it("pushes a stale recap to subscribers after a suggested reply is sent", async () => {
+  const { conversationKey } = await import("../server/conversation-key");
+  const timeline = [
+    { type: "user_message", text: "Choose" },
+    { type: "assistant_message", text: "Continue?" },
+  ] as const;
+  const latest = makeRecap({
+    generatedAt: new Date().toISOString(),
+    replyId: "r1",
+    conversationKey: conversationKey(timeline),
+    replies: [{ label: "Yes", text: "Yes please", requiresConfirmation: false }],
+  });
+  const paseo = { agents: {
+    list: async () => ({
+      entries: [{ agent: { id: "a", metadata: { "paseo-recap": { version: 1, latest, previous: [] } } } }],
+      pageInfo: { nextCursor: null },
+    }),
+    ref: () => ({
+      setMetadata: async () => undefined,
+      send: async () => undefined,
+      timeline: { refetch: async () => ({
+        entries: timeline.map((item) => ({ item })),
+        agent: { status: "idle", archivedAt: null, providerUnavailable: false, pendingPermissions: [] },
+      }) },
+    }),
+  } };
+  const dir = await mkdtemp(join(tmpdir(), "recap-reply-subscription-"));
+  for (const key of ["PASEO_HOME", "TMPDIR", "TMP", "TEMP"]) vi.stubEnv(key, dir);
+  const { rpcs, invoke, dispose } = setup();
+  const lifetime = new AbortController();
+  const events: RecapEvent[] = [];
+  try {
+    const subscribed = Promise.resolve(invoke(rpcs.get(recapSubscription.name), {}, {
+      paseo, signal: lifetime.signal, push: async (event: RecapEvent) => { events.push(event); },
+    }));
+    try {
+      await vi.waitFor(() => expect(events[0]).toMatchObject({
+        type: "snapshot", recaps: [{ agentId: "a", recap: { replyId: "r1", stale: false } }],
+      }));
+      expect(await invoke(rpcs.get("recap.reply"), { agentId: "a", replyId: "r1", index: 0 }, { paseo }))
+        .toEqual({ sent: true });
+      await vi.waitFor(() => expect(events).toContainEqual(expect.objectContaining({
+        type: "update",
+        view: expect.objectContaining({ agentId: "a", recap: expect.objectContaining({ replyId: "r1", stale: true }) }),
+      })));
+    } finally {
+      lifetime.abort();
+      await subscribed;
+    }
+  } finally {
+    dispose();
+    vi.unstubAllEnvs();
+    await rm(dir, { recursive: true, force: true });
+  }
+});

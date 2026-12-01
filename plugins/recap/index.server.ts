@@ -175,7 +175,7 @@ export default function contribute(
 
   const sendReply = createReplySender({
     get: (id) => store.get(id),
-    consume: (id, replyId) => store.consumeReply(id, replyId),
+    consume: (id, replyId) => store.consumeReply(id, replyId).finally(() => stream.update(scheduler.view(id))),
     canSend: (recap) => scheduler.canReply(recap),
     async fetch(id) {
       const payload = await requirePaseo().agents.ref(id).timeline.refetch({

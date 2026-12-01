@@ -15,7 +15,7 @@ vi.mock("@getpaseo/plugin/client", () => ({
   useAgent: () => state.unavailable,
   useRpc: (contract: { name: string }) => contract.name === "recap.get" ? state.get : state.send,
 }));
-vi.mock("@getpaseo/plugin/client/react-native", () => ({ Icon: "Icon" }));
+vi.mock("@getpaseo/plugin/client/ui", () => ({ Icon: "Icon" }));
 vi.mock("react-native", () => ({
   View: "View", Text: "Text", Pressable: "Pressable", TextInput: "TextInput",
 }));

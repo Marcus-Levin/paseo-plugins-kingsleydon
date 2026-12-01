@@ -1,6 +1,6 @@
 {
   "name": "paseo-recap",
-  "version": "0.2.4",
+  "version": "0.3.0",
   "description": "Writes a short recap of each agent's goal, progress, and next step after every turn, like Claude Code's session recap.",
   "license": "MIT",
   "files": [
@@ -19,9 +19,9 @@
     "test": "vitest run"
   },
   "devDependencies": {
-    "@getpaseo/client": "^0.10.3",
-    "@getpaseo/plugin": "0.10.3",
-    "@getpaseo/protocol": "^0.10.3",
+    "@getpaseo/client": "0.17.5",
+    "@getpaseo/plugin": "0.17.5",
+    "@getpaseo/protocol": "0.17.5",
     "@tanstack/react-query": "^5.90.11",
     "@types/node": "^22.20.5",
     "@types/react": "~19.2.0",

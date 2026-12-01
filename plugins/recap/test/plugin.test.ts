@@ -1,4 +1,4 @@
-import type { PluginHooks, PluginServerContext } from "@getpaseo/plugin/server";
+import type { PluginHooks } from "@getpaseo/plugin/server";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -13,7 +13,7 @@ function setup() {
   function unsupported(): never {
     throw new Error("Unexpected API call while registering Recap");
   }
-  const server: PluginServerContext = {
+  const server: Parameters<typeof contribute>[0] = {
     addHook(name, handler) {
       hooks.set(name, handler);
       return () => { hooks.delete(name); };
@@ -22,11 +22,6 @@ function setup() {
       rpcs.set(contract.name, handler);
     },
     registerSettings: () => ({ read: unsupported, subscribe: unsupported }),
-    registerProvider: unsupported,
-    registerUsageSource: unsupported,
-    registerWorktreeManager: unsupported,
-    on: unsupported,
-    before: unsupported,
   };
 
   function invoke(handler: unknown, input: unknown, context: unknown): unknown {

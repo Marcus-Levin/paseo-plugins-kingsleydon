@@ -39,7 +39,9 @@ function storePath(): string {
   return join(paseoHome, "plugin-data", "paseo-recap", "recaps.json");
 }
 
-export default function contribute(server: PluginServerContext) {
+export default function contribute(
+  server: Pick<PluginServerContext, "registerSettings" | "addHook" | "handle">,
+) {
   const settings = server.registerSettings(recapSettings);
   const store = new RecapStore(() => requirePaseo().agents, storePath(), log);
   const stream = createRecapStream();

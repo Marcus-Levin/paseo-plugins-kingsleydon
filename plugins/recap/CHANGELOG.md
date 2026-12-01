@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.0+marcus.1
+
+- Sync upstream through 0.3.0, keep guarded quick replies (including “What's next?” on fresh recaps), and support Paseo 0.17.1 through 0.18.x.
+
 ## [0.3.0](https://github.com/kingsleydon/paseo-plugins/compare/recap-v0.2.5...recap-v0.3.0) (2026-11-26)
 
 

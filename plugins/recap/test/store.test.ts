@@ -197,6 +197,15 @@ describe("RecapStore", () => {
     expect(JSON.parse(await readFile(`${path}.migrated`, "utf8"))).toEqual(legacy);
   });
 
+  it("starts empty on a corrupt file", async () => {
+    const { path, openStore, log } = await setup();
+    await writeFile(path, "{not json");
+    const store = openStore();
+    await store.load(NOW);
+    expect(store.all()).toEqual([]);
+    expect(log).toHaveBeenCalledOnce();
+  });
+
   it("keeps a corrupt legacy file and still loads saved agent metadata", async () => {
     const { openStore, path, log } = await setup("a");
     const store = openStore();

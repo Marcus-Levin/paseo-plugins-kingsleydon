@@ -30,7 +30,7 @@ OpenCode, OMP, Pi, and custom agents.
 
 ## Requirements
 
-- Paseo **0.16.0** or later, with plugins enabled (**Settings → Plugins → Enable plugins**, or
+- Paseo **0.17.1 through 0.18.x**, with plugins enabled (**Settings → Plugins → Enable plugins**, or
   `"pluginsEnabled": true` in `~/.paseo/config.json`)
 - At least one of the `claude`, `codex`, or `opencode` CLIs on the daemon's `PATH`, logged in
 

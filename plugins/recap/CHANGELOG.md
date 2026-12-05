@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.0+marcus.2
+
+- Allow recap to load on Paseo 0.19.x while keeping support for 0.17.1 through 0.18.x.
+
 ## 0.3.0+marcus.1
 
 - Sync upstream through 0.3.0, keep guarded quick replies (including “What's next?” on fresh recaps), and support Paseo 0.17.1 through 0.18.x.

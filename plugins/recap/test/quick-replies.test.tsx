@@ -8,6 +8,7 @@ import { makeRecap } from "./fixtures";
 import { QuickReplies, recapQueryKey } from "../client/quick-replies";
 
 const state = vi.hoisted(() => ({
+  rawPopover: true,
   unavailable: false as boolean | null,
   send: vi.fn(async (_input: unknown) => ({ sent: true })),
   get: vi.fn(),
@@ -16,9 +17,13 @@ vi.mock("@getpaseo/plugin/client", () => ({
   useAgent: () => state.unavailable,
   useRpc: (contract: { name: string }) => contract.name === "recap.get" ? state.get : state.send,
 }));
-vi.mock("@getpaseo/plugin/client/ui", () => ({ Icon: "Icon" }));
+vi.mock("@getpaseo/plugin/client/ui", () => ({
+  Icon: "Icon",
+  ScrollView: "HostScrollView",
+  get AgentChat() { return state.rawPopover ? "AgentChat" : undefined; },
+}));
 vi.mock("react-native", () => ({
-  ScrollView: "ScrollView", View: "View", Text: "Text", Pressable: "Pressable", TextInput: "TextInput",
+  View: "View", Text: "Text", Pressable: "Pressable", TextInput: "TextInput",
 }));
 
 // React Native's controls are host nodes here; real hooks and query/mutation lifecycles still run.
@@ -35,6 +40,7 @@ afterEach(async () => {
   client?.clear();
   rendered = undefined;
   vi.restoreAllMocks();
+  state.rawPopover = true;
   state.unavailable = false;
   state.send.mockReset().mockResolvedValue({ sent: true });
 });
@@ -73,11 +79,21 @@ function text() { return JSON.stringify(rendered!.toJSON()); }
 describe("recap reply controls", () => {
   it("keeps replies and expanded history in the scrollable popover", async () => {
     const { root } = await mount({ popover: true });
-    const scroll = root.findByType("ScrollView" as never);
+    const scroll = root.findByType("HostScrollView" as never);
+    expect(scroll.props.contentContainerStyle.padding).toBe(12);
     expect(scroll.findByProps({ children: reply.text })).toBeDefined();
     const earlier = scroll.findByProps({ children: "Earlier (1)" });
     await act(async () => earlier.parent!.props.onPress());
     expect(scroll.findByProps({ children: "Previous turn" })).toBeDefined();
+  });
+
+  it("leaves scrolling and padding to the host in a pre-0.20 popover", async () => {
+    state.rawPopover = false;
+    const card = await mount({ popover: true });
+    expect(card.toJSON()).toMatchObject({ type: "View", props: { style: { gap: 12 } } });
+    expect(card.root.findAllByType("HostScrollView" as never)).toHaveLength(0);
+    expect(card.root.findAllByType("View" as never)[0].props.style).not.toHaveProperty("padding");
+    expect(text()).toContain(reply.text);
   });
 
   it("uses the exact answer as the button text without a duplicate label or separate Send row", async () => {

@@ -2,7 +2,7 @@
 
 ## 0.3.0+marcus.3
 
-- Support Paseo 0.17.1 or later, tested on 0.22.3. The Recap popover now scrolls so you can reach quick replies and earlier recaps.
+- Support Paseo 0.17.1 or later, tested on 0.22.3. On Paseo 0.20 and later, Recap uses Paseo’s scroll view so you can reach quick replies and earlier recaps in mobile bottom sheets. Older hosts still provide scrolling and padding.
 
 ## 0.3.0+marcus.2
 

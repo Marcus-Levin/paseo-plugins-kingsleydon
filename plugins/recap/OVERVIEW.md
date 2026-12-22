@@ -4,7 +4,7 @@ Recaps work with every provider Paseo runs, including Claude, Codex, OpenCode, O
 
 ## Setup
 
-Recap requires Paseo 0.17.1 through 0.18.x. Recaps are written by a command line tool on the host running the Paseo daemon. At least one of `claude`, `codex`, or `opencode` must be on the daemon's `PATH` and logged in. Recaps use that existing login, so they count toward the same plan or API usage.
+Recap requires Paseo 0.17.1 or later. We tested it on Paseo 0.22.3. Recaps are written by a command line tool on the host running the Paseo daemon. At least one of `claude`, `codex`, or `opencode` must be on the daemon's `PATH` and logged in. Recaps use that existing login, so they count toward the same plan or API usage.
 
 ## What you get
 

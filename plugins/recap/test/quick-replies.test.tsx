@@ -3,10 +3,12 @@ import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PluginHostProps } from "@getpaseo/plugin/client";
+import { makeRecapPopover } from "../client/recap-card";
 import { makeRecap } from "./fixtures";
 import { QuickReplies, recapQueryKey } from "../client/quick-replies";
 
 const state = vi.hoisted(() => ({
+  rawPopover: true,
   unavailable: false as boolean | null,
   send: vi.fn(async (_input: unknown) => ({ sent: true })),
   get: vi.fn(),
@@ -15,7 +17,11 @@ vi.mock("@getpaseo/plugin/client", () => ({
   useAgent: () => state.unavailable,
   useRpc: (contract: { name: string }) => contract.name === "recap.get" ? state.get : state.send,
 }));
-vi.mock("@getpaseo/plugin/client/ui", () => ({ Icon: "Icon" }));
+vi.mock("@getpaseo/plugin/client/ui", () => ({
+  Icon: "Icon",
+  ScrollView: "HostScrollView",
+  get AgentChat() { return state.rawPopover ? "AgentChat" : undefined; },
+}));
 vi.mock("react-native", () => ({
   View: "View", Text: "Text", Pressable: "Pressable", TextInput: "TextInput",
 }));
@@ -34,11 +40,12 @@ afterEach(async () => {
   client?.clear();
   rendered = undefined;
   vi.restoreAllMocks();
+  state.rawPopover = true;
   state.unavailable = false;
   state.send.mockReset().mockResolvedValue({ sent: true });
 });
 
-async function mount(options: { stale?: boolean; flagged?: boolean; legacy?: boolean } = {}) {
+async function mount(options: { stale?: boolean; flagged?: boolean; legacy?: boolean; popover?: boolean } = {}) {
   // React 19 deprecates this renderer, but it still exercises cross-platform host controls.
   vi.spyOn(console, "error").mockImplementation((...args) => {
     if (String(args[0]).includes("react-test-renderer is deprecated")) return;
@@ -48,12 +55,17 @@ async function mount(options: { stale?: boolean; flagged?: boolean; legacy?: boo
   client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   const replies = [{ ...reply, requiresConfirmation: !!options.flagged }];
   const recap = makeRecap({ replyId: options.legacy ? null : "unique", replies, stale: !!options.stale });
-  const view = { agentId: "a", state: "idle", recap, previous: [], error: null };
+  const view = { agentId: "a", state: "idle" as const, recap,
+    previous: options.popover ? [makeRecap({ summary: "Previous turn" })] : [], error: null };
   client.setQueryData(recapQueryKey("a"), view);
   state.get.mockResolvedValue(view);
+  const Popover = makeRecapPopover({ getView: () => view, subscribe: () => () => {} });
+  const content = options.popover
+    ? <Popover context="agent" workspaceId="ws" agentId="a" host={{ id: "h", label: "Host" }}
+        layout={{ compact: true, platform: "ios" }} theme={theme} close={() => {}} />
+    : <QuickReplies agentId="a" replyId="unique" replies={replies} theme={theme} />;
   await act(async () => {
-    rendered = create(createElement(QueryClientProvider, { client: client! },
-      createElement(QuickReplies, { agentId: "a", replyId: "unique", replies, theme })));
+    rendered = create(createElement(QueryClientProvider, { client: client! }, content));
   });
   return rendered!;
 }
@@ -65,6 +77,25 @@ function button(name: string) {
 function text() { return JSON.stringify(rendered!.toJSON()); }
 
 describe("recap reply controls", () => {
+  it("keeps replies and expanded history in the scrollable popover", async () => {
+    const { root } = await mount({ popover: true });
+    const scroll = root.findByType("HostScrollView" as never);
+    expect(scroll.props.contentContainerStyle.padding).toBe(12);
+    expect(scroll.findByProps({ children: reply.text })).toBeDefined();
+    const earlier = scroll.findByProps({ children: "Earlier (1)" });
+    await act(async () => earlier.parent!.props.onPress());
+    expect(scroll.findByProps({ children: "Previous turn" })).toBeDefined();
+  });
+
+  it("leaves scrolling and padding to the host in a pre-0.20 popover", async () => {
+    state.rawPopover = false;
+    const card = await mount({ popover: true });
+    expect(card.toJSON()).toMatchObject({ type: "View", props: { style: { gap: 12 } } });
+    expect(card.root.findAllByType("HostScrollView" as never)).toHaveLength(0);
+    expect(card.root.findAllByType("View" as never)[0].props.style).not.toHaveProperty("padding");
+    expect(text()).toContain(reply.text);
+  });
+
   it("uses the exact answer as the button text without a duplicate label or separate Send row", async () => {
     await mount();
     const send = button("Send");

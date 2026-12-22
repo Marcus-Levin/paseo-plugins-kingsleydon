@@ -1,6 +1,6 @@
 import type { PluginButtonContentProps, PluginHostProps } from "@getpaseo/plugin/client";
 import { useRpc } from "@getpaseo/plugin/client";
-import { Icon } from "@getpaseo/plugin/client/ui";
+import * as ui from "@getpaseo/plugin/client/ui";
 import { useMutation } from "@tanstack/react-query";
 import { useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
@@ -146,7 +146,7 @@ function RecapCard({
       {generating ? (
         <ActivityIndicator size={recap ? 12 : "small"} color={theme.colors.foregroundMuted} />
       ) : recap ? (
-        <Icon name="RefreshCw" size={12} color={theme.colors.foregroundMuted} />
+        <ui.Icon name="RefreshCw" size={12} color={theme.colors.foregroundMuted} />
       ) : null}
       <Text style={recap ? styles.ghostButtonText : styles.buttonText}>
         {generating ? "Generating…" : recap ? "Regenerate" : "Generate"}
@@ -165,8 +165,8 @@ function RecapCard({
       </Pressable>
     ) : null;
 
-  return (
-    <View style={{ gap: 12, maxWidth: layout.compact ? undefined : 400 }}>
+  const content = (
+    <>
       {loading ? <ActivityIndicator color={theme.colors.foregroundMuted} /> : null}
       {recap ? (
         // With a recap shown, regenerating is secondary: quiet buttons on the metadata line.
@@ -199,6 +199,23 @@ function RecapCard({
           ))}
         </View>
       ) : null}
+    </>
+  );
+
+  const maxWidth = layout.compact ? undefined : 400;
+  // AgentChat shipped with unpadded, non-scrolling popovers in Paseo 0.20.
+  if (typeof ui.AgentChat === "undefined") {
+    return <View style={{ gap: 12, maxWidth }}>{content}</View>;
+  }
+  return (
+    <View style={{ flex: 1, minHeight: 0, maxWidth }}>
+      <ui.ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={{ gap: 12, padding: 12 }}
+        keyboardShouldPersistTaps="handled"
+      >
+        {content}
+      </ui.ScrollView>
     </View>
   );
 }

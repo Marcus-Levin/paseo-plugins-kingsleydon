@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.0+marcus.3
+
+- Support Paseo 0.17.1 or later, tested on 0.22.3. On Paseo 0.20 and later, Recap uses Paseo’s scroll view so you can reach quick replies and earlier recaps in mobile bottom sheets. Older hosts still provide scrolling and padding.
+
 ## 0.3.0+marcus.2
 
 - Allow recap to load on Paseo 0.19.x while keeping support for 0.17.1 through 0.18.x.

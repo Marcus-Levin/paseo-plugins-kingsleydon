@@ -3,7 +3,7 @@ import { useRpc } from "@getpaseo/plugin/client";
 import { Icon } from "@getpaseo/plugin/client/ui";
 import { useMutation } from "@tanstack/react-query";
 import { useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
-import { ActivityIndicator, Pressable, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
 import { recapRegenerateRpc, type RecapView, type StoredRecap } from "../shared/recap";
 import { relativeTime } from "./format";
 import { QuickReplies } from "./quick-replies";
@@ -166,7 +166,11 @@ function RecapCard({
     ) : null;
 
   return (
-    <View style={{ gap: 12, maxWidth: layout.compact ? undefined : 400 }}>
+    <ScrollView
+      style={{ flexShrink: 1, maxWidth: layout.compact ? undefined : 400 }}
+      contentContainerStyle={{ gap: 12, padding: 12 }}
+      keyboardShouldPersistTaps="handled"
+    >
       {loading ? <ActivityIndicator color={theme.colors.foregroundMuted} /> : null}
       {recap ? (
         // With a recap shown, regenerating is secondary: quiet buttons on the metadata line.
@@ -199,6 +203,6 @@ function RecapCard({
           ))}
         </View>
       ) : null}
-    </View>
+    </ScrollView>
   );
 }
